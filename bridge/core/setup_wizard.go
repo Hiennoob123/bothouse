@@ -46,6 +46,7 @@ type WizardRequest struct {
 	CloudWeb      *WizardCloudWeb `json:"cloud_web,omitempty"` // cloud_web: the platform (setup_cloudweb.go)
 	YouTube       *WizardYouTube  `json:"youtube,omitempty"`
 	QQ            *WizardQQ       `json:"qq,omitempty"` // qq: the NapCat / OneBot connection (setup_qq.go)
+	Twitch        *WizardTwitch   `json:"twitch,omitempty"`
 	Roles         []WizardRole    `json:"roles"`
 	FallbackRole  string          `json:"fallback_role,omitempty"`   // project name; default = first role
 	FallbackBotID string          `json:"fallback_bot_id,omitempty"` // or the Discord bot ID (wins; the web wizard sends this)
@@ -221,6 +222,7 @@ type WizardResult struct {
 	ConfigBackup string              `json:"config_backup,omitempty"` // copy of config.toml taken before the write
 	CloudWeb     *CloudWebTestResult `json:"cloud_web,omitempty"`     // cloud_web: the connection test (page_url = the platform's web page)
 	YouTube      *YouTubeSetupStatus `json:"youtube,omitempty"`
+	Twitch       *TwitchSetupStatus  `json:"twitch,omitempty"`
 	QQ           *QQTestResult       `json:"qq,omitempty"` // qq: the NapCat connection test
 	Error        string              `json:"error,omitempty"`
 	// ErrorCode names an Error a caller acts on: "dsh_no_key" = a DSH role has no model key yet
@@ -848,11 +850,14 @@ func ApplyWizard(ctx context.Context, env WizardEnv, req WizardRequest) *WizardR
 	if req.Platform == "youtube" {
 		return applyYouTubeSetup(ctx, env, req, res, fail)
 	}
+	if req.Platform == "twitch" {
+		return applyTwitchSetup(ctx, env, req, res, fail)
+	}
 	cloudWeb := isCloudWebPlatform(req.Platform)
 	isFeishu := req.Platform == "feishu" || req.Platform == "lark"
 	isQQ := req.Platform == "qq"
 	if req.Platform != "discord" && !isFeishu && !cloudWeb && !isQQ {
-		return fail("platform", fmt.Errorf("platform must be discord, feishu, lark, cloud_web, qq or youtube"))
+		return fail("platform", fmt.Errorf("platform must be discord, feishu, lark, cloud_web, qq, youtube or twitch"))
 	}
 	if len(req.Roles) == 0 {
 		return fail("roles", fmt.Errorf("at least one role is required"))

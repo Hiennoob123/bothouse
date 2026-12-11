@@ -23,6 +23,7 @@ import DSHSetup, { clearDSHDraft, readDSHDraft } from './DSHSetup';
 import DSHAdd from './DSHAdd';
 import QQSetup from './QQSetup';
 import YouTubeSetup from './YouTubeSetup';
+import TwitchSetup from './TwitchSetup';
 import CLIInstallButton from './CLIInstallButton';
 import { cliDisplay } from '@/lib/supportedCLIs';
 import { PersonaLibrary, useLibrary } from '@/components/library';
@@ -113,8 +114,8 @@ export default function SetupWizard() {
   const platformParam = searchParams.get('platform');
   // /setup?add=1 — the panel's "add role / model" entry: keeps every configured role, only adds
   const addMode = searchParams.get('add') === '1';
-  const [picked, setPlatform] = useState<'' | 'here' | 'qq' | 'discord' | 'feishu' | 'cloud_web' | 'dsh' | 'youtube'>(
-    platformParam === 'youtube' ? 'youtube' : readDSHDraft() ? 'dsh' : platformParam === 'qq' || platformParam === 'discord' || platformParam === 'feishu' || platformParam === 'cloud_web' || platformParam === 'dsh' ? platformParam : addMode ? '' : 'discord');
+  const [picked, setPlatform] = useState<'' | 'here' | 'qq' | 'discord' | 'feishu' | 'cloud_web' | 'dsh' | 'youtube' | 'twitch'>(
+    platformParam === 'youtube' || platformParam === 'twitch' ? platformParam : readDSHDraft() ? 'dsh' : platformParam === 'qq' || platformParam === 'discord' || platformParam === 'feishu' || platformParam === 'cloud_web' || platformParam === 'dsh' ? platformParam : addMode ? '' : 'discord');
   // QQ: NapCat's forward WebSocket; the test is a dry run of the request (nothing written)
   // http_url / share_session_in_channel are the two fields the step did not send before (#710 件 5)
   const [qq, setQQ] = useState({ ws_url: 'ws://127.0.0.1:3001', token: '', clear_token: false, allow_from: '', http_url: '', share_session_in_channel: false });
@@ -466,7 +467,7 @@ export default function SetupWizard() {
   // ── request ──
   const buildRequest = (maskSecrets = false, connectionTest = false): WizardRequest => {
     if (platform === '') throw new Error('No platform selected');
-    if (platform === 'dsh' || platform === 'here' || platform === 'youtube') throw new Error('This platform uses its own setup form');
+    if (platform === 'dsh' || platform === 'here' || platform === 'youtube' || platform === 'twitch') throw new Error('This platform uses its own setup form');
     const mask = (s: string, ph: string) => (maskSecrets && s ? ph : s);
     const req: WizardRequest = {
       platform: platform === 'feishu' ? ((feishu?.platform_type as 'feishu' | 'lark') || 'feishu') : platform,
@@ -592,7 +593,7 @@ export default function SetupWizard() {
     !jevTest.running && !jevSave.saving && (!jev.base_url ? true : !jev.model ? false : jevUnchanged || jevTest.usable === true), true,
   ];
   // Adding roles preserves participation; every initial install offers the choice.
-  const visibleSteps = picked === 'youtube' ? [0, 1] : (addMode ? [0, 1, 2, 3, 5, 6] : [0, 1, 2, 3, 4, 5, 6])
+  const visibleSteps = (picked === 'youtube' || picked === 'twitch') ? [0, 1] : (addMode ? [0, 1, 2, 3, 5, 6] : [0, 1, 2, 3, 4, 5, 6])
     .filter((s) => s !== 5 || gateMode === 'smart') // the judge model page only matters for smart routing
     .filter((s) => platform !== 'qq' || (s !== 4 && s !== 5)); // QQ: one bot, gate and jev are optional extras
   const pos = visibleSteps.indexOf(step);
@@ -604,9 +605,12 @@ export default function SetupWizard() {
 
   if (picked === 'dsh' && step > 0) return addMode ? <DSHAdd lang={lang} onBack={() => { clearDSHDraft(); setStep(0); }} /> : <DSHSetup lang={lang} onBack={() => { clearDSHDraft(); setStep(0); }} />;
 
-  if (picked === 'youtube' && step > 0) return <YouTubeSetup lang={lang}
-    projects={state ? (state.projects || []).map(name => ({ name, label: shownProject(name) })) : null}
-    onBack={() => setStep(0)} />;
+  if ((picked === 'youtube' || picked === 'twitch') && step > 0) {
+    const LivestreamSetup = picked === 'youtube' ? YouTubeSetup : TwitchSetup;
+    return <LivestreamSetup lang={lang}
+      projects={state ? (state.projects || []).map(name => ({ name, label: shownProject(name) })) : null}
+      onBack={() => setStep(0)} />;
+  }
 
   if (picked === 'qq' && step > 0 && officialQQ) return <QQSetup clis={clis} projects={state?.projects || []} onBack={() => setOfficialQQ(false)} />;
 
@@ -655,7 +659,8 @@ export default function SetupWizard() {
     </>
   );
   const platformCards = [['qq', 'QQ', T.qqDesc, MessageCircle], ['discord', 'Discord', T.discordDesc, MessageSquare], ['feishu', zh ? '飞书 / Lark' : 'Feishu / Lark', T.feishuDesc, Smartphone],
-          ['dsh', 'DSH', T.dshDesc, Puzzle], ['youtube', 'YouTube Live', zh ? '将直播聊天接到桌宠' : 'Connect livestream chat to your desktop pet', MessageCircle] /* 自建平台入口停用（用户 11-05 定不再维护）：, ['cloud_web', T.cloudWebLabel, T.cloudWebDesc, Globe] */] as const;
+          ['dsh', 'DSH', T.dshDesc, Puzzle], ['youtube', 'YouTube Live', zh ? '将直播聊天接到桌宠' : 'Connect livestream chat to your desktop pet', MessageCircle],
+          ['twitch', 'Twitch', zh ? '把 Twitch 频道聊天接到桌宠' : 'Connect Twitch channel chat to your desktop pet', MessageCircle] /* 自建平台入口停用（用户 11-05 定不再维护）：, ['cloud_web', T.cloudWebLabel, T.cloudWebDesc, Globe] */] as const;
   const platformCard = ([k, label, desc, Icon]: (typeof platformCards)[number]) => (
     <button key={k} disabled={hereBusy} aria-pressed={!hereFirst && picked === k} data-testid={`platform-${k}`} onClick={() => {
       setPlatform(k);
@@ -732,7 +737,7 @@ export default function SetupWizard() {
         <div>
           <h2 className="text-lg font-bold text-gray-900 dark:text-white">{T.title}</h2>
           <p className="text-sm text-gray-500 dark:text-gray-400" data-testid="setup-subtitle">{picked === 'dsh' ? (zh ? '检测 dsh → 安装插件 → 打开 DSH 网页。角色、CLI 和人设在 DSH 页面上配置。' : 'Detect dsh → install plugins → open DSH web. Configure roles, CLIs and personas in DSH.') : visibleSteps.map(s => T.steps[s]).join(' → ')}</p>
-          {picked !== 'dsh' && picked !== 'youtube' && roles.some((r) => !keptLang(r)) && (
+          {picked !== 'dsh' && picked !== 'youtube' && picked !== 'twitch' && roles.some((r) => !keptLang(r)) && (
             <p className="text-sm text-gray-700 dark:text-gray-300 mt-1" data-testid="reply-lang-line">{T.replyLangLine}<b>{langLabel(lang)}</b><span className="text-xs text-gray-500">{T.replyLangHow}</span></p>
           )}
           {keptRoles.length > 0 && (

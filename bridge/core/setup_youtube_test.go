@@ -93,7 +93,7 @@ func TestYouTubeSetupStoresTypedKeyOnlyAfterSuccessfulProbe(t *testing.T) {
 	}
 
 	req.DryRun = false
-	env.Store = failYouTubeWizardWrite{store}
+	env.Store = failWizardProjectWrite{store}
 	failed := ApplyWizard(context.Background(), env, req)
 	secrets, err := LoadSecretStore(path)
 	if failed.OK || failed.Saved || err != nil || len(secrets) != 0 {
@@ -116,9 +116,9 @@ func TestYouTubeSetupStoresTypedKeyOnlyAfterSuccessfulProbe(t *testing.T) {
 	}
 }
 
-type failYouTubeWizardWrite struct{ *memStore }
+type failWizardProjectWrite struct{ *memStore }
 
-func (s failYouTubeWizardWrite) ApplyProjects(plan func(WizardSnapshot) ([]WizardProjectWrite, error)) (string, error) {
+func (s failWizardProjectWrite) ApplyProjects(plan func(WizardSnapshot) ([]WizardProjectWrite, error)) (string, error) {
 	snapshot, err := s.Snapshot()
 	if err != nil {
 		return "", err
